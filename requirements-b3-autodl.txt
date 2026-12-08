@@ -1,0 +1,13 @@
+# Install torch==2.7.1+cu128 from the PyTorch CUDA 12.8 index first.
+torch==2.7.1
+transformers==4.57.0
+peft==0.18.1
+accelerate==1.11.0
+safetensors==0.8.0
+numpy==2.5.5
+pandas==2.3.3
+Pillow==13.0.0
+rouge-score==0.1.2
+bert-score==0.3.13
+scikit-learn==1.9.1
+chardet==5.2.0

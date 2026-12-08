@@ -14,6 +14,13 @@ from src.utils.logger import get_logger
 logger = get_logger('routing.soft_router')
 
 
+def merge_linear_adapters(model, weights, merged_name):
+    """Compose already loaded LoRA adapters with the SoftRouter linear strategy."""
+    model.add_weighted_adapter(
+        adapters=list(weights), weights=list(weights.values()), adapter_name=merged_name, combination_type="linear",
+    )
+
+
 @dataclass
 class SoftRoutingConfig:
     """Store soft-routing configuration."""
@@ -154,12 +161,7 @@ class SoftRouter:
 
             logger.info(f"Merging adapters: {dict(zip(adapter_names, adapter_weights))}")
 
-            self.peft_model.add_weighted_adapter(
-                adapters=adapter_names,
-                weights=adapter_weights,
-                adapter_name=merged_name,
-                combination_type="linear",
-            )
+            merge_linear_adapters(self.peft_model, weights, merged_name)
 
             self.peft_model.set_adapter(merged_name)
             self._current_merged_name = merged_name

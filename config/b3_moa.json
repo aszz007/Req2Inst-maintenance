@@ -1,0 +1,27 @@
+{
+  "protocol": "Feng-2024-MoA-adapted-to-Req2Inst",
+  "train": {
+    "seed": 42,
+    "per_domain": 800,
+    "epochs": 2,
+    "effective_batch": 16,
+    "rank": 64,
+    "alpha": 128,
+    "dropout": 0.05,
+    "eta": 1.0,
+    "lr": 0.00001,
+    "warmup_steps": 30,
+    "weight_decay": 0.01,
+    "grad_clip": 0.1,
+    "cap": 450
+  },
+  "smoke": {
+    "rank": 2,
+    "alpha": 4,
+    "per_domain": 4,
+    "epochs": 2,
+    "effective_batch": 4,
+    "warmup_steps": 1,
+    "cap": 16
+  }
+}

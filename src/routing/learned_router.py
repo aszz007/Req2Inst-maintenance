@@ -57,6 +57,7 @@ class RouterMLP:
         num_classes: int = 4,
         dropout1: float = 0.15,
         dropout2: float = 0.10,
+        device=None,
     ):
         try:
             import torch
@@ -67,7 +68,7 @@ class RouterMLP:
         self.input_dim = input_dim
         self.hidden1 = hidden1
         self.hidden2 = hidden2
-        self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        self.device = torch.device(device or ('cuda' if torch.cuda.is_available() else 'cpu'))
 
         class _MLP(nn.Module):
             def __init__(self):
@@ -159,6 +160,7 @@ class RouterMLP:
                     input_dim=ckpt_input_dim,
                     hidden1=ckpt_hidden1,
                     hidden2=ckpt_hidden2,
+                    device=self.device,
                 )
 
             self.model.load_state_dict(state_dict)
@@ -253,7 +255,7 @@ class RouterMLP:
 class HiddenStateExtractor:
     """Extract routing features from hidden states."""
 
-    def __init__(self, base_model, tokenizer, max_length: int = 512):
+    def __init__(self, base_model, tokenizer, max_length: Optional[int] = 512):
         """Initialize the instance."""
         self.model = base_model
         self.tokenizer = tokenizer
@@ -297,20 +299,25 @@ class HiddenStateExtractor:
                 batch,
                 return_tensors='pt',
                 padding=True,
-                truncation=True,
+                truncation=self.max_length is not None,
                 max_length=self.max_length,
             )
             input_ids = encoded['input_ids'].to(self.model.device)
             attention_mask = encoded['attention_mask'].to(self.model.device)
 
             with torch.no_grad():
-                outputs = self.model(
-                    input_ids=input_ids,
-                    attention_mask=attention_mask,
-                    output_hidden_states=True,
-                    return_dict=True,
-                )
-                last_hidden = outputs.hidden_states[-1]
+                if self.max_length is None:
+                    # Full-input B3 routing only needs the final layer, without LM logits or KV.
+                    last_hidden = self.model.get_base_model().model(
+                        input_ids=input_ids, attention_mask=attention_mask,
+                        use_cache=False, return_dict=True,
+                    ).last_hidden_state
+                else:
+                    outputs = self.model(
+                        input_ids=input_ids, attention_mask=attention_mask,
+                        output_hidden_states=True, return_dict=True,
+                    )
+                    last_hidden = outputs.hidden_states[-1]
 
                 mask = attention_mask.unsqueeze(-1).float()      # (B, seq_len, 1)
                 sum_hidden = (last_hidden * mask).sum(dim=1)     # (B, hidden_size)
@@ -320,6 +327,8 @@ class HiddenStateExtractor:
             return batch_features
 
         except Exception as e:
+            if self.max_length is None:
+                raise
             logger.error(f"  Batch feature extraction failed: {e}")
             hidden_size = self.model.config.hidden_size
             return np.zeros((len(batch), hidden_size), dtype=np.float32)
